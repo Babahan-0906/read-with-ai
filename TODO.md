@@ -1,0 +1,3 @@
+- make the app completely responsive for mobile
+- save (auto) the last viewed page in localStorage
+- (backlog) web crawler for requesting from my google-pro acc
