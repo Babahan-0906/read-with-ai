@@ -100,8 +100,48 @@ const getWordExplanation = async (word, context = '', secondaryLanguage = 'turki
   }
 }
 
-// Legacy translation endpoint (kept for compatibility)
-app.post('/api/translate', (req, res) => {
+// Translation function using Gemini AI
+const translateText = async (text, targetLanguage = 'turkish') => {
+  try {
+    // Language mappings for Gemini
+    const languageMap = {
+      turkish: 'Turkish',
+      russian: 'Russian', 
+      turkmen: 'Turkmen'
+    }
+
+    const targetLang = languageMap[targetLanguage] || 'Turkish'
+
+    const prompt = `
+      Translate the following text to ${targetLang}. 
+      
+      RULES:
+      1. Provide ONLY the translation, no explanations
+      2. Maintain the original meaning and tone
+      3. Keep formatting if any (line breaks, punctuation)
+      4. If it's a single word, provide the most appropriate translation
+      5. If it's a phrase or sentence, provide natural translation
+      
+      Text to translate: "${text}"
+      
+      Translation:
+    `
+
+    const result = await model.generateContent(prompt)
+    const response = await result.response
+    const translation = response.text().trim()
+    
+    console.log('Translation:', text, '->', translation)
+    
+    return translation
+  } catch (error) {
+    console.error('Translation error:', error)
+    throw error
+  }
+}
+
+// Translation endpoint using Gemini AI
+app.post('/api/translate', async (req, res) => {
   const { text, targetLanguage } = req.body
 
   if (!text) {
@@ -109,11 +149,22 @@ app.post('/api/translate', (req, res) => {
   }
 
   try {
-    // For now, return the original text as "translation"
-    // This can be enhanced with actual translation later
-    res.json({ translation: text })
+    console.log('Translating:', text, 'to', targetLanguage)
+    
+    const translation = await translateText(text, targetLanguage || 'turkish')
+    
+    res.json({ 
+      translation: translation,
+      originalText: text,
+      targetLanguage: targetLanguage,
+      timestamp: new Date().toISOString()
+    })
   } catch (error) {
-    res.status(500).json({ error: 'Translation failed' })
+    console.error('Translation API error:', error)
+    res.status(500).json({ 
+      error: 'Translation failed',
+      translation: `[Translation failed: ${text}]`
+    })
   }
 })
 

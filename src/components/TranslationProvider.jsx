@@ -13,49 +13,48 @@ const TranslationProvider = ({ children }) => {
     setIsTranslating(true)
     
     try {
-      // Mock translation for testing - replace with real API call
-      await new Promise(resolve => setTimeout(resolve, 1000)) // Simulate API delay
+      console.log('Translating via API:', text, 'to', language)
       
+      const response = await fetch('http://localhost:3001/api/translate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          text: text.trim(),
+          targetLanguage: language || targetLanguage
+        })
+      })
+
+      if (!response.ok) {
+        throw new Error(`Translation API request failed: ${response.status}`)
+      }
+
+      const data = await response.json()
+      console.log('Translation result:', data)
+      
+      return data.translation || `[Translation failed: ${text}]`
+      
+    } catch (error) {
+      console.error('Translation API error:', error)
+      
+      // Fallback to simple mock for demo if API fails
       const mockTranslations = {
         'turkish': {
-          'hello': 'merhaba',
-          'world': 'dünya',
-          'book': 'kitap',
-          'page': 'sayfa',
-          'text': 'metin',
-          'the': 'bu',
-          'and': 've',
-          'of': 'nin',
-          'in': 'de',
-          'to': 'e'
+          'hello': 'merhaba', 'world': 'dünya', 'book': 'kitap', 'page': 'sayfa',
+          'text': 'metin', 'the': 'bu', 'and': 've', 'of': 'nin', 'in': 'de', 'to': 'e'
         },
         'russian': {
-          'hello': 'привет',
-          'world': 'мир',
-          'book': 'книга',
-          'page': 'страница',
-          'text': 'текст',
-          'the': 'это',
-          'and': 'и',
-          'of': 'из',
-          'in': 'в',
-          'to': 'к'
+          'hello': 'привет', 'world': 'мир', 'book': 'книга', 'page': 'страница',
+          'text': 'текст', 'the': 'это', 'and': 'и', 'of': 'из', 'in': 'в', 'to': 'к'
         },
         'turkmen': {
-          'hello': 'salam',
-          'world': 'dünýä',
-          'book': 'kitap',
-          'page': 'sahypa',
-          'text': 'tekst',
-          'the': 'şu',
-          'and': 'we',
-          'of': 'iň',
-          'in': 'de',
-          'to': 'a'
+          'hello': 'salam', 'world': 'dünýä', 'book': 'kitap', 'page': 'sahypa',
+          'text': 'tekst', 'the': 'şu', 'and': 'we', 'of': 'iň', 'in': 'de', 'to': 'a'
         }
       }
       
-      // Simple word-by-word translation for demo
+      // Simple fallback translation
       const words = text.toLowerCase().split(/\\s+/)
       const targetLang = language || targetLanguage
       const translations = mockTranslations[targetLang] || {}
@@ -65,14 +64,7 @@ const TranslationProvider = ({ children }) => {
         return translations[cleanWord] || `[${cleanWord}]`
       })
       
-      const mockResult = translatedWords.join(' ')
-      console.log('Mock translation:', text, '->', mockResult)
-      
-      return mockResult || `[Mock translation: ${text}]`
-      
-    } catch (error) {
-      console.error('Translation error:', error)
-      return `[Translation error: ${text}]`
+      return translatedWords.join(' ') || `[Fallback: ${text}]`
     } finally {
       setIsTranslating(false)
     }
