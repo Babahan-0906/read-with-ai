@@ -1,11 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { Document, Page, pdfjs } from 'react-pdf'
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, BookOpen, MessageCircle, Languages } from 'lucide-react'
+import TranslationPopup from './TranslationPopup'
+import { getSelectionBounds, calculatePopupPosition, calculateMobilePopupPosition } from '../utils/popupPositioning'
 
 // Set up PDF.js worker
 pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`
 
-const PDFViewer = ({ pdfUrl }) => {
+const PDFViewer = ({ pdfUrl, isMobile = false, showControls = true, onToggleControls }) => {
   const [numPages, setNumPages] = useState(null)
   const [pageNumber, setPageNumber] = useState(1)
   const [scale, setScale] = useState(1.0)
@@ -15,6 +17,8 @@ const PDFViewer = ({ pdfUrl }) => {
   const [isLoadingExplanation, setIsLoadingExplanation] = useState(false)
   const [showContextual, setShowContextual] = useState(false)
   const [secondaryLanguage, setSecondaryLanguage] = useState('russian')
+  const [showTranslationPopup, setShowTranslationPopup] = useState(false)
+  const [popupPosition, setPopupPosition] = useState({ x: 0, y: 0, placement: 'below', arrowPosition: 'top-center' })
   
   const containerRef = useRef(null)
   const pageRef = useRef(null)
@@ -48,6 +52,16 @@ const PDFViewer = ({ pdfUrl }) => {
       setSelectedText(expandedText.displayText)
       setPageNumber(detectedPage) // Update current page for display
 
+      // Calculate popup position
+      const selectionBounds = getSelectionBounds()
+      if (selectionBounds) {
+        const position = isMobile 
+          ? calculateMobilePopupPosition(selectionBounds)
+          : calculatePopupPosition(selectionBounds)
+        setPopupPosition(position)
+        setShowTranslationPopup(true)
+      }
+
       console.log('=== TEXT SELECTION ===')
       console.log('Original selection:', text)
       console.log('Expanded to context:', expandedText.fullContext)
@@ -77,6 +91,8 @@ const PDFViewer = ({ pdfUrl }) => {
       }
     } else {
       setSelectedText('')
+      setShowTranslationPopup(false)
+      setWordExplanation(null)
     }
   }
 
@@ -254,7 +270,7 @@ const PDFViewer = ({ pdfUrl }) => {
     console.log('Requesting explanation for word:', word)
 
     try {
-      const response = await fetch('http://localhost:3001/api/explain-word', {
+      const response = await fetch('http://localhost:3003/api/explain-word', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -326,76 +342,99 @@ const PDFViewer = ({ pdfUrl }) => {
 
   return (
     <div className="pdf-viewer" ref={containerRef}>
-      <div className="pdf-controls">
-        {/* View Mode Toggle */}
-        <div className="view-mode-controls">
-          <button
-            onClick={toggleViewMode}
-            className={`view-mode-button ${viewMode === 'single' ? 'active' : ''}`}
-          >
-            📄 Single Page
-          </button>
-          <button
-            onClick={toggleViewMode}
-            className={`view-mode-button ${viewMode === 'scroll' ? 'active' : ''}`}
-          >
-            📜 Scroll View
-          </button>
-        </div>
-
-        {/* Language Selection */}
-        <div className="language-controls">
-          <div className="language-selector">
-            <Languages size={16} />
-            <select
-              value={secondaryLanguage}
-              onChange={(e) => setSecondaryLanguage(e.target.value)}
-              className="language-select"
+      {(!isMobile || showControls) && (
+        <div className="pdf-controls">
+          {/* View Mode Toggle */}
+          <div className="view-mode-controls">
+            <button
+              onClick={toggleViewMode}
+              className={`view-mode-button ${viewMode === 'single' ? 'active' : ''}`}
             >
-              <option value="turkish">🇹🇷 Turkish</option>
-              <option value="russian">🇷🇺 Russian</option>
-              <option value="turkmen">🇹🇲 Turkmen</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Page Navigation (only for single page mode) */}
-        {viewMode === 'single' && (
-          <div className="page-controls">
-            <button 
-              onClick={goToPreviousPage} 
-              disabled={pageNumber <= 1}
-              className="control-button"
-            >
-              <ChevronLeft size={20} />
+              📄 Single Page
             </button>
-            <span className="page-info">
-              Page {pageNumber} of {numPages}
-            </span>
-            <button 
-              onClick={goToNextPage} 
-              disabled={pageNumber >= numPages}
-              className="control-button"
+            <button
+              onClick={toggleViewMode}
+              className={`view-mode-button ${viewMode === 'scroll' ? 'active' : ''}`}
             >
-              <ChevronRight size={20} />
+              📜 Scroll View
             </button>
           </div>
-        )}
 
-        {/* Zoom Controls */}
-        <div className="zoom-controls">
-          <button onClick={handleZoomOut} className="control-button">
-            <ZoomOut size={20} />
-          </button>
-          <span className="zoom-level">{Math.round(scale * 100)}%</span>
-          <button onClick={handleZoomIn} className="control-button">
-            <ZoomIn size={20} />
-          </button>
+          {/* Language Selection */}
+          <div className="language-controls">
+            <div className="language-selector">
+              <Languages size={16} />
+              <select
+                value={secondaryLanguage}
+                onChange={(e) => setSecondaryLanguage(e.target.value)}
+                className="language-select"
+              >
+                <option value="turkish">🇹🇷 Turkish</option>
+                <option value="russian">🇷🇺 Russian</option>
+                <option value="turkmen">🇹🇲 Turkmen</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Page Navigation (only for single page mode) */}
+          {viewMode === 'single' && (
+            <div className="page-controls">
+              <button 
+                onClick={goToPreviousPage} 
+                disabled={pageNumber <= 1}
+                className="control-button"
+              >
+                <ChevronLeft size={20} />
+              </button>
+              <span className="page-info">
+                Page {pageNumber} of {numPages}
+              </span>
+              <button 
+                onClick={goToNextPage} 
+                disabled={pageNumber >= numPages}
+                className="control-button"
+              >
+                <ChevronRight size={20} />
+              </button>
+            </div>
+          )}
+
+          {/* Zoom Controls */}
+          <div className="zoom-controls">
+            <button onClick={handleZoomOut} className="control-button">
+              <ZoomOut size={20} />
+            </button>
+            <span className="zoom-level">{Math.round(scale * 100)}%</span>
+            <button onClick={handleZoomIn} className="control-button">
+              <ZoomIn size={20} />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Selected Text Display */}
-      {selectedText && (
+      {/* Translation Popup */}
+      {showTranslationPopup && selectedText && (
+        <TranslationPopup
+          text={selectedText}
+          position={popupPosition}
+          onClose={() => {
+            setShowTranslationPopup(false)
+            setSelectedText('')
+            setWordExplanation(null)
+            window.getSelection().removeAllRanges()
+            console.log('Translation popup closed')
+          }}
+          wordExplanation={wordExplanation}
+          isLoadingExplanation={isLoadingExplanation}
+          showContextual={showContextual}
+          setShowContextual={setShowContextual}
+          secondaryLanguage={secondaryLanguage}
+          isMobile={isMobile}
+        />
+      )}
+
+      {/* Selected Text Display - only show on desktop */}
+      {!isMobile && selectedText && (
         <div className="selected-text-display">
           <div className="selected-text-header">
             <h4>📖 Context Selection:</h4>
@@ -403,6 +442,7 @@ const PDFViewer = ({ pdfUrl }) => {
               onClick={() => {
                 setSelectedText('')
                 setWordExplanation(null)
+                setShowTranslationPopup(false)
                 window.getSelection().removeAllRanges()
                 console.log('Selection cleared')
               }}
@@ -419,72 +459,6 @@ const PDFViewer = ({ pdfUrl }) => {
               <span className="info-badge">{selectedText.length} chars</span>
               <span className="info-badge context-badge">📄 Multi-line Context</span>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Word Explanation Display */}
-      {wordExplanation && (
-        <div className="word-explanation-display">
-          <div className="explanation-header">
-            <h4>🔍 Word Explanation: <strong>{wordExplanation.word}</strong></h4>
-            <div className="explanation-controls">
-              <button
-                onClick={() => setShowContextual(false)}
-                className={`explanation-toggle ${!showContextual ? 'active' : ''}`}
-              >
-                <BookOpen size={16} />
-                Dictionary
-              </button>
-              <button
-                onClick={() => setShowContextual(true)}
-                className={`explanation-toggle ${showContextual ? 'active' : ''}`}
-              >
-                <MessageCircle size={16} />
-                In Context
-              </button>
-            </div>
-          </div>
-          <div className="explanation-content">
-            {isLoadingExplanation ? (
-              <div className="loading-explanation">
-                <div className="loading-spinner"></div>
-                <p>Getting explanation...</p>
-              </div>
-            ) : (
-              <div className="explanation-text">
-                {showContextual ? (
-                  <div className="contextual-explanation">
-                    <h5>📝 Meaning in Context:</h5>
-                    <p>"{wordExplanation.context}"</p>
-                    <div className="language-explanations">
-                      <div className="explanation-box primary">
-                        <h6>🇺🇸 English:</h6>
-                        <p>{wordExplanation.contextualEnglish}</p>
-                      </div>
-                      <div className="explanation-box secondary">
-                        <h6>{getLanguageFlag(wordExplanation.secondaryLanguage)} {getLanguageName(wordExplanation.secondaryLanguage)}:</h6>
-                        <p>{wordExplanation.contextualSecondary}</p>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="dictionary-explanation">
-                    <h5>📚 Dictionary Definition:</h5>
-                    <div className="language-explanations">
-                      <div className="explanation-box primary">
-                        <h6>🇺🇸 English:</h6>
-                        <p>{wordExplanation.dictionaryEnglish}</p>
-                      </div>
-                      <div className="explanation-box secondary">
-                        <h6>{getLanguageFlag(wordExplanation.secondaryLanguage)} {getLanguageName(wordExplanation.secondaryLanguage)}:</h6>
-                        <p>{wordExplanation.dictionarySecondary}</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         </div>
       )}
