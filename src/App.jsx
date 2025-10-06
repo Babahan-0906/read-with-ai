@@ -25,23 +25,19 @@ function App() {
 
   return (
     <div className="app">
-      <header className="app-header">
-        <h1>PDF Text Selector</h1>
-        <p>Upload a PDF and select text to see it in the console</p>
-      </header>
+      {/* Only show header when no PDF is loaded */}
+      {!pdfFile && (
+        <header className="app-header">
+          <h1>Read with AI</h1>
+          <p>Upload a PDF and select text for instant translation</p>
+        </header>
+      )}
       
-      <main className="app-main">
+      <main className={`app-main ${pdfFile ? 'fullscreen' : ''}`}>
         {!pdfFile ? (
           <PDFUploader onFileUpload={handleFileUpload} />
         ) : (
-          <div className="pdf-container">
-            <div className="pdf-controls">
-              <button onClick={handleReset} className="reset-button">
-                Upload New PDF
-              </button>
-            </div>
-            <PDFViewer pdfUrl={pdfUrl} />
-          </div>
+          <PDFViewer pdfUrl={pdfUrl} onReset={handleReset} />
         )}
       </main>
     </div>
