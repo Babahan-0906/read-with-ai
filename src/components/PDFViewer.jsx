@@ -270,7 +270,7 @@ const PDFViewer = ({ pdfUrl, isMobile = false, showControls = true, onToggleCont
     console.log('Requesting explanation for word:', word)
 
     try {
-      const response = await fetch('http://localhost:3003/api/explain-word', {
+      const response = await fetch('http://localhost:3000/api/explain-word', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

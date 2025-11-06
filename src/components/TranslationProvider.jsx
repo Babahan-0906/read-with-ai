@@ -15,7 +15,7 @@ const TranslationProvider = ({ children }) => {
     try {
       // For demo purposes, we'll use a simple translation service
       // In a real application, you would integrate with Google Translate, DeepL, or similar
-      const response = await fetch('http://localhost:3003/api/translate', {
+      const response = await fetch('http://localhost:3000/api/translate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
